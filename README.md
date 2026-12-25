@@ -2,7 +2,7 @@
 
 [繁體中文版 (Traditional Chinese)](README.zh-TW.md)
 
-A complete, tested guide and patching script for running **LineageOS 17.1 (Android 10, PHH Treble A-only GSI)** on the **OPPO A3 (`CPH1837`, MediaTek Helio P60 / `MT6771`)** on top of its stock **Android 8.1 (`VNDK 27`, Linux Kernel `4.4.95`)** vendor — with **SELinux Enforcing**, **built-in speaker**, **microphone**, **3.5mm headphone jack (AUX)**, **Bluetooth A2DP**, **USB audio**, **stock max brightness**, and **full 108 GiB unencrypted storage** all working.
+A complete, tested guide and patching script for running **LineageOS 17.1 (Android 10, PHH Treble A-only GSI)** on the **OPPO A3 (`CPH1837`, MediaTek Helio P60 / `MT6771`)** on top of its stock **Android 8.1 (`VNDK 27`, Linux Kernel `4.4.95`)** vendor — with **SELinux Enforcing**, **built-in speaker**, **microphone**, **3.5mm headphone jack (AUX)**, **Bluetooth A2DP**, **USB audio**, **stock max brightness + native adaptive brightness**, and **full 108 GiB unencrypted storage** all working.
 
 > **Disclaimer:** Flashing modifies device partitions and can brick your phone if done carelessly. Always make a full backup (`boot`, `vendor`, `system`, `recovery`, `seccfg`, `nvram`, `nvcfg`, `nvdata`, `persist`, `proinfo`) via `mtkclient` before modifying anything. No proprietary firmware or ROM images are distributed in this repository.
 
@@ -29,7 +29,7 @@ A complete, tested guide and patching script for running **LineageOS 17.1 (Andro
 
 ## Working Status (Verified on `lineage-17.1` `treble_arm64_avS`)
 
-- **Working:** Auto-boot & reboot (SELinux Enforcing), touch, Wi-Fi, stock max screen brightness (`2047`), full 108 GiB unencrypted `/data`, **built-in speaker**, **microphone**, **3.5mm headphone jack (AUX)**, **Bluetooth A2DP**, **USB audio**, root (`su`).
+- **Working:** Auto-boot & reboot (SELinux Enforcing), touch, Wi-Fi, stock max screen brightness (`2047`), **native adaptive / auto-brightness (`MTK LIGHT` sensor)**, full 108 GiB unencrypted `/data`, **built-in speaker**, **microphone**, **3.5mm headphone jack (AUX)**, **Bluetooth A2DP**, **USB audio**, root (`su`).
 
 ---
 
@@ -49,13 +49,13 @@ A complete, tested guide and patching script for running **LineageOS 17.1 (Andro
   ```
   *(Or enable **Settings → Phh Treble Settings → Misc features → Use alternate way to detect headsets** and reboot.)*
 
-### 3. Fixing Dim Screen Brightness (1/8 Max Brightness)
-- **Symptom:** Maximum brightness is very dim (clamped to `255` instead of hardware max `2047`).
-- **Root Cause:** PHH's `/system/bin/rw-system.sh` lists sibling MT6771 OPPO/Realme models (`CPH1859`, `CPH1861`, `RMX1811`) but misses `CPH1837`.
-- **Fix:** Do **not** write directly to `/sys/class/leds/lcd-backlight/brightness`. Set the PHH property instead:
+### 3. Fixing Dim Screen Brightness & Enabling Native Auto-Brightness
+- **Dim Brightness (1/8 Max):** PHH's `/system/bin/rw-system.sh` lists sibling MT6771 OPPO/Realme models (`CPH1859`, `CPH1861`, `RMX1811`) but misses `CPH1837`. Do **not** write directly to `/sys/class/leds/lcd-backlight/brightness`; set the PHH property instead:
   ```bash
   adb shell 'su -c "setprop persist.sys.qcom-brightness 2047"'
   ```
+- **Native Auto-Brightness (`mUseSoftwareAutoBrightnessConfig=false`):** The `MTK LIGHT` sensor works out of the box, but PHH GSI lacks a device overlay for `CPH1837`, so software auto-brightness is disabled. Additionally, the stock OPPO kernel blocks live remounting of `/system` and `/vendor` (`[OPPO]System partition is not permitted to be mounted as readwrite`).
+  - **Fix:** Build the included static RRO overlay (`overlay/autobrightness/`, derived from OPPO A3's stock 11-bit auto-brightness curve mapped to `10..255` → `2047` full brightness) with `aapt2` + `apksigner`, then inject it offline into `vendor_noenc.img` via `./scripts/patch_images.sh --overlay <apk>` (preserving `0644` and `u:object_r:vendor_overlay_file:s0`) and flash `vendor`.
 
 ### 4. Disabling Force Encryption (`vendor/etc/fstab.mt6771`)
 - Stock `userdata` uses OPPO FDE (`forceencrypt=...`), causing `vold` to fail mounting `/data` on GSI.

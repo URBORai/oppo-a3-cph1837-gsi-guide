@@ -10,11 +10,12 @@ set -euo pipefail
 
 VENDOR_IN=""
 SYSTEM_IN=""
+OVERLAY_APK=""
 OUT_DIR="./patched"
 
 usage() {
   cat <<EOF
-Usage: $0 --vendor <backup/vendor.img> --system <gsi/lineage17.1_raw.img> [--outdir <dir>]
+Usage: $0 --vendor <backup/vendor.img> --system <gsi/lineage17.1_raw.img> [--overlay <autobrightness.apk>] [--outdir <dir>]
 
 Requires: debugfs, e2fsck, mke2fs (from e2fsprogs), python3
 EOF
@@ -25,6 +26,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --vendor) VENDOR_IN="$2"; shift 2 ;;
     --system) SYSTEM_IN="$2"; shift 2 ;;
+    --overlay) OVERLAY_APK="$2"; shift 2 ;;
     --outdir) OUT_DIR="$2"; shift 2 ;;
     -h|--help) usage ;;
     *) echo "Unknown argument: $1"; usage ;;
@@ -33,6 +35,9 @@ done
 
 [[ -f "$VENDOR_IN" ]] || { echo "Error: vendor image not found: $VENDOR_IN"; exit 1; }
 [[ -f "$SYSTEM_IN" ]] || { echo "Error: system image not found: $SYSTEM_IN"; exit 1; }
+if [[ -n "$OVERLAY_APK" ]]; then
+  [[ -f "$OVERLAY_APK" ]] || { echo "Error: overlay APK not found: $OVERLAY_APK"; exit 1; }
+fi
 
 for cmd in debugfs e2fsck mke2fs python3 truncate; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "Error: missing required command: $cmd"; exit 1; }
@@ -65,6 +70,19 @@ with open(path, "r+b") as f:
     f.write(patched)
     print(f"  Replaced {count} occurrence(s) of forceencrypt -> encryptable.")
 PY
+if [[ -n "$OVERLAY_APK" ]]; then
+  APK_NAME="$(basename "$OVERLAY_APK")"
+  echo "  Injecting static overlay $APK_NAME into /vendor/overlay/..."
+  debugfs -w "$VENDOR_OUT" >/dev/null <<EOF
+cd overlay
+rm $APK_NAME
+write $OVERLAY_APK $APK_NAME
+set_inode_field $APK_NAME uid 0
+set_inode_field $APK_NAME gid 0
+set_inode_field $APK_NAME mode 0100644
+ea_set $APK_NAME security.selinux "u:object_r:vendor_overlay_file:s0\000"
+EOF
+fi
 e2fsck -fn "$VENDOR_OUT" >/dev/null
 echo "  Verified $VENDOR_OUT with e2fsck."
 

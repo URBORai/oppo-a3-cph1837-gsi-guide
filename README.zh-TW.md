@@ -4,7 +4,7 @@
 
 本專案紀錄在 **OPPO A3（`CPH1837`，MediaTek Helio P60 / `MT6771`）** 的原廠 **Android 8.1（`VNDK 27`、Linux 核心 `4.4.95`）** 底層上，透過 `mtkclient` 解鎖並成功穩定運行 **LineageOS 17.1（Android 10 A-only GSI）** 的完整解法與自動修補腳本。
 
-目前實測在 **SELinux Enforcing** 下，**內建喇叭、麥克風、3.5mm 耳機孔（AUX）、藍牙耳機（A2DP）、USB 音效、原廠最大亮度（`2047`）、完整 108 GiB 未加密空間** 全部正常運作。
+目前實測在 **SELinux Enforcing** 下，**內建喇叭、麥克風、3.5mm 耳機孔（AUX）、藍牙耳機（A2DP）、USB 音效、原廠最大亮度（`2047`）與系統原生自動調整亮度、完整 108 GiB 未加密空間** 全部正常運作。
 
 > **免責聲明**：刷機有風險，操作前請務必先用 `mtkclient` 完整備份 `boot`、`vendor`、`system`、`recovery`、`seccfg`、`nvram`、`nvcfg`、`nvdata`、`persist`、`proinfo`。本儲存庫不包含任何原廠韌體或系統映像檔，僅提供教學與修補腳本。
 
@@ -21,9 +21,10 @@
    - **原因**：OPPO A3 核心沒有 `/sys/class/switch/h2w`，而是走 `/dev/input/event0`（`ACCDET`）。
    - **解法**：執行 `adb shell 'su -c "setprop persist.sys.overlay.devinputjack true"'`（或在 **Phh Treble Settings → Misc features** 開啟 **Use alternate way to detect headsets**），**重開機後生效**。
 
-3. **修復螢幕亮度過暗（只有原廠約 1/8）**
-   - **原因**：PHH 的 `rw-system.sh` 漏列 `CPH1837`（硬體背光上限為 `2047`）。
-   - **解法**：不要直接寫 `/sys/class/leds/lcd-backlight/brightness`，執行 `adb shell 'su -c "setprop persist.sys.qcom-brightness 2047"'` 即可。
+3. **修復螢幕亮度過暗與啟用系統原生自動調整亮度**
+   - **最大亮度恢復（`2047`）**：PHH 的 `rw-system.sh` 漏列 `CPH1837`，不要直接寫 `/sys/class/leds/lcd-backlight/brightness`，執行 `adb shell 'su -c "setprop persist.sys.qcom-brightness 2047"'` 即可。
+   - **啟用原生自動亮度（`mUseSoftwareAutoBrightnessConfig=false`）**：硬體 `MTK LIGHT` 感測器正常，但 PHH GSI 缺少 `CPH1837` 裝置 Overlay 導致系統停用自動亮度，且 OPPO 原廠核心會在開機後禁止 remount `system`/`vendor`（`[OPPO]System partition is not permitted to be mounted as readwrite`）。
+   - **解法**：將本專案 `overlay/autobrightness/`（取自 OPPO A3 原廠 11-bit 自動亮度曲線，對應至 `10..255` → 全亮 `2047`）以 `aapt2` + `apksigner` 編譯簽署成靜態 Overlay APK，並透過 `./scripts/patch_images.sh --overlay <apk>` 離線寫入 `vendor_noenc.img` 的 `/overlay/`（保留 `0644` 與 `u:object_r:vendor_overlay_file:s0`）後刷入 `vendor` 分區即可（若已安裝系統，單獨刷 `vendor` 不會動到 `userdata` 資料）。
 
 4. **避開加密失敗、Wiping 循環與 Orange State 卡死**
    - **不可修改 `boot.img`**（改 header/cmdline 會被 OPPO bootloader 擋在 Orange State）。

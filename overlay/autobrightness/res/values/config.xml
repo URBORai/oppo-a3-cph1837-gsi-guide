@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enable software automatic brightness for OPPO A3 (CPH1837) -->
+    <bool name="config_automatic_brightness_available">true</bool>
+
+    <!-- Stock OPPO A3 11-bit auto-brightness lux thresholds -->
+    <integer-array name="config_autoBrightnessLevels">
+        <item>5</item>
+        <item>10</item>
+        <item>20</item>
+        <item>360</item>
+        <item>1200</item>
+        <item>2250</item>
+        <item>3200</item>
+        <item>30000</item>
+        <item>31000</item>
+    </integer-array>
+
+    <!-- Stock OPPO A3 11-bit backlight values (15..2047) mapped to 8-bit (10..255) -->
+    <integer-array name="config_autoBrightnessLcdBacklightValues">
+        <item>10</item>
+        <item>12</item>
+        <item>16</item>
+        <item>24</item>
+        <item>40</item>
+        <item>64</item>
+        <item>101</item>
+        <item>129</item>
+        <item>188</item>
+        <item>255</item>
+    </integer-array>
+</resources>
