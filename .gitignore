@@ -1,0 +1,11 @@
+# Never commit proprietary firmware backups or large disk images
+*.img
+*.img.xz
+*.bin
+*.raw
+*.log
+backup/
+gsi/
+patched/
+mtkclient/
+.DS_Store
